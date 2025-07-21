@@ -1,27 +1,28 @@
-CC := gcc
-CFLAGS := -Wall -Wextra -O2
+include $(TOPDIR)/rules.mk
 
-LIBS := -lubus -lubox -lserialport -lblobmsg_json -lcjson
+PKG_NAME:=ESP-UBUS
+PKG_RELEASE:=1
+PKG_VERSION:=1.0.0
 
-SRC := src
+PKG_BUILD_DIR := $(BUILD_DIR)/$(PKG_NAME)
 
-SRC_FILES := $(wildcard $(SRC)/*.c)
+include $(INCLUDE_DIR)/package.mk
 
-SRC_OBJS := $(SRC_FILES:.c=.o)
+define Package/ESP-UBUS
+	CATEGORY:=Base system
+	TITLE:=ESP-UBUS
+	DEPENDS:= +libubus +libubox +libblobmsg-json +libserialport +cJSON
+endef
 
-OBJS := $(UTILS_OBJS) $(SRC_OBJS)
+define Package/ESP-UBUS/description
+	App package for monotoring and sending device data
+endef
 
-OUT := ESP-UBUS
+define Package/ESP-UBUS/install
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/ESP-UBUS $(1)/usr/bin
 
-.PHONY: all clean
 
-all:$(OUT)
+endef
 
-$(OUT): $(OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-%.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
-
-clean:
-	rm -f $(SRC)/*.o $(OUT)
+$(eval $(call BuildPackage,ESP-UBUS))
