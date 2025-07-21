@@ -69,8 +69,8 @@ static int on(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_req
     char *port = blobmsg_get_string(tb[PORT_VALUE]);
     char data[256];
     sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "on", pin);
-    sensor_get_send_command(pin, port, data);
-
+    char *buf = sensor_get_send_command(pin, port, data);
+    free(buf);
     return 0;
 }
 
