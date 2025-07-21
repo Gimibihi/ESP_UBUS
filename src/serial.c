@@ -55,6 +55,8 @@ int port_list(Port **port_names){
             tmp->Next = head;
             head = tmp;
         }
+        else
+            free(tmp);
     }
     *port_names = head;
     sp_free_port_list(port_list);

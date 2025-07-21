@@ -1,5 +1,7 @@
 #include <cjson/cJSON.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include "utils.h"
 
 void parse_json(char *string, double *humidity, double *temp){
     const cJSON *data = NULL;
@@ -25,4 +27,14 @@ void parse_json(char *string, double *humidity, double *temp){
         *temp = tmp->valuedouble;
     }
     cJSON_Delete(json);
+}
+
+void delete_list(Port **list){
+    Port *toDelete = *list;
+    while (toDelete != NULL){
+        *list = (*list)->Next;
+        free(toDelete);
+        toDelete = *list;
+    }
+    *list = NULL;
 }

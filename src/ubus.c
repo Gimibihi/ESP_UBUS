@@ -63,27 +63,81 @@ static struct ubus_object esp_object = {
 
 static int on(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_request_data *req,
             const char *method, struct blob_attr *msg){
+
     struct blob_attr *tb[__MAX];
+    if (!msg) {
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }
     blobmsg_parse(on_off_policy, __MAX, tb, blob_data(msg), blob_len(msg));
+    if(tb[PIN_VALUE] == NULL || tb[PORT_VALUE] == NULL){
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }
     int pin = blobmsg_get_u32(tb[PIN_VALUE]);
     char *port = blobmsg_get_string(tb[PORT_VALUE]);
-    char data[256];
-    sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "on", pin);
-    char *buf = sensor_get_send_command(pin, port, data);
-    free(buf);
+    bool inList = false;
+    Port *port_names;
+    if(port_list(&port_names) < 0){
+        printf("couldn't retrieve list");
+        return -1;
+    }
+    Port *tmp = port_names;
+    while (tmp){
+        if(strcmp(tmp->port_name,port) == 0)
+            inList = true;
+        tmp = tmp->Next;
+    }
+    free(tmp);
+    delete_list(&port_names);
+    if(inList){
+        char data[256];
+        sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "on", pin);
+        char *buf = sensor_get_send_command(pin, port, data);
+        free(buf);
+    }
+    else
+        printf("Not valid port");
     return 0;
 }
 
 static int off(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_request_data *req,
             const char *method, struct blob_attr *msg){
-    struct blob_attr *tb[__MAX];
+                
+    struct blob_attr *tb[__MAX]; 
+    if (!msg) {
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }   
     blobmsg_parse(on_off_policy, __MAX, tb, blob_data(msg), blob_len(msg));
+    if(tb[PIN_VALUE] == NULL || tb[PORT_VALUE] == NULL){
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }
     int pin = blobmsg_get_u32(tb[PIN_VALUE]);
     char *port = blobmsg_get_string(tb[PORT_VALUE]);
-    char data[256];
-    sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "off", pin);
-    sensor_get_send_command(pin, port, data);
-
+    bool inList = false;
+    Port *port_names;
+    if(port_list(&port_names) < 0){
+        printf("couldn't retrieve list");
+        return -1;
+    }
+    Port *tmp = port_names;
+    while (tmp){
+        if(strcmp(tmp->port_name,port) == 0)
+            inList = true;
+        tmp = tmp->Next;
+    }
+    free(tmp);
+    delete_list(&port_names);
+    if(inList){
+        char data[256];
+        sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "off", pin);
+        char *buf = sensor_get_send_command(pin, port, data);
+        free(buf);
+    }
+    else
+        printf("Not valid port");
     return 0;    
 }
 
@@ -98,51 +152,84 @@ static int devices_get(struct ubus_context *ctx, struct ubus_object *obj, struct
     struct blob_buf b = {};
     blob_buf_init(&b,0);
     void * cookie = blobmsg_open_array(&b, "ports");
-    while(port_names){
+    Port *tmp = port_names;
+    while(tmp){
         void *tbl = blobmsg_open_table(&b, NULL);
-        blobmsg_add_string(&b, "name", port_names->port_name);
-        blobmsg_add_string(&b, "vendor", port_names->vendor_id);
-        blobmsg_add_string(&b, "product", port_names->product_id);
+        blobmsg_add_string(&b, "name", tmp->port_name);
+        blobmsg_add_string(&b, "vendor", tmp->vendor_id);
+        blobmsg_add_string(&b, "product", tmp->product_id);
         blobmsg_close_table(&b,tbl);
-        port_names = port_names->Next;
+        tmp = tmp->Next;
     }
     blobmsg_close_array(&b, cookie);
-    free(port_names);
-    return ubus_send_reply(ctx, req, b.head);
+    delete_list(&port_names);
+    ubus_send_reply(ctx, req, b.head);
+    blob_buf_free(&b);
+    return 0;
 }
 
 
 
 static int sensor_data_get(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_request_data *req,
             const char *method, struct blob_attr *msg){
+
     struct blob_attr *tb[__SENSOR_MAX];
+    if (!msg) {
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }
     blobmsg_parse(sensor_get_policy, __SENSOR_MAX, tb, blob_data(msg), blob_len(msg));
+    if(tb[SENSOR_PIN_VALUE] == NULL || tb[SENSOR_PORT_VALUE] == NULL || tb[SENSOR_MODEL] == NULL || tb[SENSOR] == NULL){
+        printf("Error: empty ubus message.\n");
+        return UBUS_STATUS_INVALID_ARGUMENT;
+    }
     int pin = blobmsg_get_u32(tb[SENSOR_PIN_VALUE]);
     char *port = blobmsg_get_string(tb[SENSOR_PORT_VALUE]);
     char *model = blobmsg_get_string(tb[SENSOR_MODEL]);
     char *sensor = blobmsg_get_string(tb[SENSOR]);
-    char data[256];
-    sprintf(data,"{\"action\": \"get\", \"sensor\": \"%s\", \"pin\": %d, \"model\": \"%s\"}", sensor, pin, model);
-    char *sensorJSON = sensor_get_send_command(pin, port, data);
-    double humid = 0, temp = 0;
-    parse_json(sensorJSON, &humid, &temp);
-    struct blob_buf b = {};
-    if(humid >= 0 && temp >= 0){
-        blob_buf_init(&b,0);
-        char hum[6], tmp[6];
-        sprintf(hum,"%.2f",humid);
-        sprintf(tmp,"%.2f",temp);
-        void *tbl = blobmsg_open_table(&b, "sensor_data");
-        blobmsg_add_string(&b, "temperature",tmp);
-        blobmsg_add_string(&b, "humidity", hum);
-        blobmsg_close_table(&b, tbl);
-    }
-    else{
-        free(sensorJSON);
+    printf("Parsed Message\n");
+    bool inList = false;
+    Port *port_names;
+    if(port_list(&port_names) < 0){
+        printf("couldn't retrieve list\n");
         return -1;
     }
-    free(sensorJSON);
-    return ubus_send_reply(ctx, req, b.head);
+    Port *tmp = port_names;
+    while (tmp){
+        if(strcmp(tmp->port_name,port) == 0)
+            inList = true;
+        tmp = tmp->Next;
+    }
+    free(tmp);
+    delete_list(&port_names);
+    if(inList){
+        char data[256];
+        sprintf(data,"{\"action\": \"get\", \"sensor\": \"%s\", \"pin\": %d, \"model\": \"%s\"}", sensor, pin, model);
+        char *sensorJSON = sensor_get_send_command(pin, port, data);
+        double humid = 0, temp = 0;
+        parse_json(sensorJSON, &humid, &temp);
+        struct blob_buf b = {};
+        if(humid >= 0 && temp >= 0){
+            blob_buf_init(&b,0);
+            char hum[6], tmp[6];
+            sprintf(hum,"%.2f",humid);
+            sprintf(tmp,"%.2f",temp);
+            void *tbl = blobmsg_open_table(&b, "sensor_data");
+            blobmsg_add_string(&b, "temperature",tmp);
+            blobmsg_add_string(&b, "humidity", hum);
+            blobmsg_close_table(&b, tbl);
+        }
+        else{
+            free(sensorJSON);
+            return -1;
+        }
+        free(sensorJSON);
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
+    }
+    else
+        printf("Not valid port");
+    return 0;
 }
 
 void strt_ubus(struct ubus_context *ctx){

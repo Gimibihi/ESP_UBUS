@@ -8,4 +8,5 @@ typedef struct Port{
 } Port;
 
 void parse_json(char *string, double *humidity, double *temp);
+void delete_list(Port **list);
 #endif

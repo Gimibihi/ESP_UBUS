@@ -7,6 +7,8 @@
         "utility": "c",
         "libserialport.h": "c",
         "stdio.h": "c",
-        "blobmsg_json.h": "c"
+        "blobmsg_json.h": "c",
+        "utils.h": "c",
+        "cjson.h": "c"
     }
 }
