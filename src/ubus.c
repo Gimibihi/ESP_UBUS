@@ -79,7 +79,7 @@ static int on(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_req
     bool inList = false;
     Port *port_names;
     if(port_list(&port_names) < 0){
-        printf("couldn't retrieve list");
+        printf("Error: couldn't retrieve list\n");
         return -1;
     }
     Port *tmp = port_names;
@@ -94,10 +94,21 @@ static int on(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_req
         char data[256];
         sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "on", pin);
         char *buf = sensor_get_send_command(pin, port, data);
+        struct blob_buf b = {};
+        blob_buf_init(&b,0);
+        blobmsg_add_json_from_string(&b, buf);
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
         free(buf);
     }
-    else
-        printf("Not valid port");
+    else{
+        struct blob_buf b = {};
+        blob_buf_init(&b,0);
+        blobmsg_add_string(&b,"Error","Incorrect port");
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
+        return -1;
+    }
     return 0;
 }
 
@@ -134,10 +145,21 @@ static int off(struct ubus_context *ctx, struct ubus_object *obj, struct ubus_re
         char data[256];
         sprintf(data,"{\"action\": \"%s\", \"pin\": %d}", "off", pin);
         char *buf = sensor_get_send_command(pin, port, data);
+        struct blob_buf b = {};
+        blob_buf_init(&b,0);
+        blobmsg_add_json_from_string(&b, buf);
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
         free(buf);
     }
-    else
-        printf("Not valid port");
+    else{
+        struct blob_buf b = {};
+        blob_buf_init(&b,0);
+        blobmsg_add_string(&b,"Error","Incorrect port");
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
+        return -1;
+    }
     return 0;    
 }
 
@@ -227,8 +249,14 @@ static int sensor_data_get(struct ubus_context *ctx, struct ubus_object *obj, st
         ubus_send_reply(ctx, req, b.head);
         blob_buf_free(&b);
     }
-    else
-        printf("Not valid port");
+    else{
+        struct blob_buf b = {};
+        blob_buf_init(&b,0);
+        blobmsg_add_string(&b,"Error","Incorrect port");
+        ubus_send_reply(ctx, req, b.head);
+        blob_buf_free(&b);
+        return -1;
+    }
     return 0;
 }
 
