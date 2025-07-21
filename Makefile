@@ -20,7 +20,9 @@ endef
 
 define Package/ESP-UBUS/install
 	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/ESP-UBUS $(1)/usr/bin
+	$(INSTALL_BIN) ./files/esp_ubus.init $(1)/etc/init.d/esp_ubus
 
 
 endef
